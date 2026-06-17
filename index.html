@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <title>Érettségi Dicséretek Rögzítése</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        .controls { margin-bottom: 20px; }
+        textarea { width: 300px; height: 100px; display: block; margin-bottom: 10px; }
+        select { width: 100%; }
+        button { padding: 10px 15px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h2>Érettségi dicséretek rögzítése</h2>
+    
+    <div class="controls">
+        <label>Írd be a tanulók neveit (soronként egy), majd nyomd meg a gombot:</label>
+        <textarea id="nameInput" placeholder="Példa Béla&#10;Minta Mari"></textarea>
+        <button onclick="addRow()">Új rögzítése</button>
+    </div>
+
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>Név</th>
+                <th>Tantárgy</th>
+                <th>Szint</th>
+                <th>Típus</th>
+                <th>Kitűnő</th>
+                <th>Eredmény szövege</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <br>
+    <button onclick="exportToExcel()">Mentés .xlsx formátumban</button>
+
+    <script>
+        const subjects = ["magyar nyelv és irodalom", "történelem", "angol nyelv", "német nyelv", "matematika", "fizika", "biológia", "kémia", "földrajz", "testnevelés", "vizuális kultúra", "digitális kultúra", "állampolgári ismeretek"];
+        const types = ["szóbeli feleletéért", "írásbeli vizsgájáért", "teljes vizsgájáért"];
+
+        function createSelect(options) {
+            let select = document.createElement("select");
+            let emptyOption = document.createElement("option");
+            emptyOption.value = "";
+            emptyOption.text = "-- Kérlek válassz --";
+            select.appendChild(emptyOption);
+            options.forEach(opt => {
+                let el = document.createElement("option");
+                el.value = opt;
+                el.text = opt;
+                select.appendChild(el);
+            });
+            return select;
+        }
+
+        function addRow() {
+            const namesText = document.getElementById('nameInput').value;
+            if (!namesText.trim()) { alert("Kérlek, adj meg legalább egy nevet a beviteli mezőben!"); return; }
+            const names = namesText.split('\n').filter(n => n.trim() !== "");
+            
+            const tbody = document.querySelector('#dataTable tbody');
+            let row = tbody.insertRow();
+            
+            // Név
+            let cellName = row.insertCell(0);
+            let nameSelect = document.createElement("select");
+            names.forEach(n => {
+                let opt = document.createElement("option");
+                opt.value = n; opt.text = n;
+                nameSelect.appendChild(opt);
+            });
+            cellName.appendChild(nameSelect);
+            
+            row.insertCell(1).appendChild(createSelect(subjects));
+            row.insertCell(2).appendChild(createSelect(["középszintű", "emelt szintű"]));
+            row.insertCell(3).appendChild(createSelect(types));
+            
+            // Kitűnő
+            let cellEx = row.insertCell(4);
+            let cb = document.createElement("input");
+            cb.type = "checkbox";
+            cellEx.appendChild(cb);
+            
+            // Szöveg
+            row.insertCell(5).className = "resultText";
+            
+            cb.onchange = function() {
+                row.cells[5].innerText = this.checked ? "Kitűnő érettségi bizonyítványáért a vizsgabizottság általános dicséretében részesül." : "";
+            };
+        }
+
+        function exportToExcel() {
+            const rows = Array.from(document.querySelectorAll('#dataTable tbody tr'));
+            const exportData = [["Név", "Tantárgy", "Szint", "Típus", "Eredmény szövege"]];
+
+            rows.forEach(row => {
+                const subject = row.cells[1].querySelector('select').value;
+                const level = row.cells[2].querySelector('select').value;
+                const type = row.cells[3].querySelector('select').value;
+                const isExcellent = row.cells[4].querySelector('input').checked;
+
+                if (subject !== "" || level !== "" || type !== "" || isExcellent) {
+                    exportData.push([
+                        row.cells[0].querySelector('select').value,
+                        subject,
+                        level,
+                        type,
+                        row.cells[5].innerText
+                    ]);
+                }
+            });
+
+            if (exportData.length > 1) {
+                const ws = XLSX.utils.aoa_to_sheet(exportData);
+                
+                // Oszlopszélességek beállítása
+                ws['!cols'] = [
+                    { wch: 20 }, // Név
+                    { wch: 25 }, // Tantárgy
+                    { wch: 15 }, // Szint
+                    { wch: 20 }, // Típus
+                    { wch: 60 }  // Eredmény szövege
+                ];
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Dicséretek");
+                XLSX.writeFile(wb, "Erettsegi_Dicséretek.xlsx");
+            } else {
+                alert("Nincs kitöltött sor az exportáláshoz!");
+            }
+        }
+    </script>
+</body>
+</html>
